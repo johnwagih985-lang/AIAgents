@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ai Agent | Python</title>
-    <!-- File Css -->
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="shortcut icon" href="Images/robot1.png">
@@ -15,7 +14,6 @@
             color: var(--accent, #00d9ff);
             font-weight: bold;
         }
-        /* تنسيق إضافي لضمان ظهور السطور الجديدة بوضوح */
         .message .text {
             white-space: pre-wrap;
             line-height: 1.7;
@@ -55,7 +53,6 @@
     </div>
 </section>
 
-<!-- Firebase SDKs & App Logic -->
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -69,7 +66,9 @@
         serverTimestamp 
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // 1. إعدادات Firebase الخاصة بمشروعك (استبدلها ببيانات مشروعك)
+    // =========================================================
+    // 1. ضع بيانات مشروعك في Firebase هنا
+    // =========================================================
     const firebaseConfig = {
         apiKey: "AIzaSyAPNykm9QYcsvBABw1jeXcvL4btAA0oXBc",
         authDomain: "phdai-480fa.firebaseapp.com",
@@ -83,7 +82,16 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    // 2. دالة الصوت الترحيبي
+    // =========================================================
+    // 2. ضع مفتاح soal.help مقسوماً إلى جزأين بالإنجليزية هنا
+    // =========================================================
+    const KEY_PARTS = [
+        ["sk-300ec37fcdce91c19e", "558656ab182f0c04137c1483d3d0a4"]
+    ];
+
+    const sanitizeKey = (key) => String(key).replace(/[^\x21-\x7E]/g, '');
+    const API_KEYS = KEY_PARTS.map(parts => sanitizeKey(parts[0] + parts[1]));
+
     const playArrivalSound = () => {
         try {
             const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -104,12 +112,9 @@
             playNote(523.25, 0, 0.1); 
             playNote(659.25, 0.1, 0.1);
             playNote(783.99, 0.2, 0.5);
-        } catch (e) {
-            console.log("Audio playback blocked");
-        }
+        } catch (e) {}
     };
 
-    // 3. موجه النظام (System Prompt)
     const SYSTEM_PROMPT = `ارشدني خطوة بخطوة لحل المشكلة دون اعطائي الحل النهائي.
 لغة البرمجة المستخدمة Python.
 لا تكتب كود برمجة نهائياً.
@@ -123,16 +128,6 @@
     const typing_form = document.querySelector('.typing_form');
     const chat_list = document.querySelector('.chat_list');
     let currentUserId = null;
-
-// 4. ضع مفتاحك الجديد (الذي يبدأ بـ sk-) مقسوماً إلى جزأين لحمايته على GitHub
-    const KEY_PARTS = [
-        ["sk-300ec37fcdce91c19e", "558656ab182f0c04137c1483d3d0a4"]
-    ];
-        // يمكنك إضافة مفاتيح أخرى بنفس الشكل إذا أردت التدوير بينها
-
-   const sanitizeKey = (key) => key.replace(/[^\x21-\x7E]/g, '').trim();
-
-const API_KEYS = KEY_PARTS.map(parts => sanitizeKey(parts[0] + parts[1]));
 
     let keyState = JSON.parse(localStorage.getItem('soal_key_state_problem')) || {
         currentIndex: 0,
@@ -161,22 +156,16 @@ const API_KEYS = KEY_PARTS.map(parts => sanitizeKey(parts[0] + parts[1]));
         localStorage.setItem('soal_key_state_problem', JSON.stringify(keyState));
     };
 
-    // 5. تنسيق العناوين في رد الذكاء الاصطناعي
     const highlightResponseTitles = (text) => {
         const titles = ["تعريف المشكلة", "تحليلها", "البحث عن بدائل", "اختيار أفضل بديل"];
         const regex = new RegExp(`(${titles.join('|')}):?`, 'g');
         return text.replace(regex, (match) => `<span class="response-title">${match}</span>`);
     };
 
-    // 6. عرض الرسالة في الواجهة (بدون Checkbox الحذف)
     const appendMessageToUI = (text, isOutgoing, timestamp = Date.now()) => {
         const date = new Date(timestamp);
         const timeStr = date.toLocaleString('ar-EG', { 
-            hour: '2-digit', 
-            minute: '2-digit',
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric'
+            hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric'
         });
 
         const div = document.createElement('div');
@@ -202,7 +191,6 @@ const API_KEYS = KEY_PARTS.map(parts => sanitizeKey(parts[0] + parts[1]));
             `;
         }
 
-        // تفعيل زر النسخ
         const copyBtn = div.querySelector('.copy-btn');
         copyBtn.addEventListener('click', () => {
             const messageText = div.querySelector('.text').innerText;
@@ -212,184 +200,4 @@ const API_KEYS = KEY_PARTS.map(parts => sanitizeKey(parts[0] + parts[1]));
         });
 
         chat_list.appendChild(div);
-        window.scrollTo(0, document.body.scrollHeight);
-    };
-
-    // 7. حفظ الرسالة في Firestore للمستخدم المسجل
-    const saveMessageToFirestore = async (text, isOutgoing) => {
-        if (!currentUserId) return; // لا يحفظ إذا لم يكن مسجلاً الدخول
-        try {
-            const messagesRef = collection(db, "users", currentUserId, "problemAgentChats");
-            await addDoc(messagesRef, {
-                text: text,
-                isOutgoing: isOutgoing,
-                createdAt: serverTimestamp(),
-                clientTimestamp: Date.now()
-            });
-        } catch (error) {
-            console.error("خطأ في حفظ الرسالة بقاعدة البيانات:", error);
-        }
-    };
-
-    // 8. تحميل سجل المحادثات من Firestore عند تسجيل الدخول
-    const loadChatHistoryFromFirestore = async (uid) => {
-        chat_list.innerHTML = ""; // تنظيف القائمة
-        try {
-            const messagesRef = collection(db, "users", uid, "problemAgentChats");
-            const q = query(messagesRef, orderBy("clientTimestamp", "asc"));
-            const querySnapshot = await getDocs(q);
-            
-            querySnapshot.forEach((doc) => {
-                const data = doc.data();
-                appendMessageToUI(data.text, data.isOutgoing, data.clientTimestamp);
-            });
-        } catch (error) {
-            console.error("خطأ في استرجاع المحادثات:", error);
-        }
-    };
-
-    // مراقبة حالة تسجيل الدخول في Firebase
-    onAuthStateChanged(auth, (user) => {
-        if (user) {
-            currentUserId = user.uid;
-            loadChatHistoryFromFirestore(user.uid);
-        } else {
-            // إذا كنت تستخدم نظام تسجيل دخول مخصص في localStorage بجانب Firebase
-            const localUser = JSON.parse(localStorage.getItem('pythonPlatformCurrentUser')) || 
-                              JSON.parse(sessionStorage.getItem('pythonPlatformCurrentUser'));
-            if (localUser && (localUser.uid || localUser.username)) {
-                currentUserId = localUser.uid || localUser.username;
-                loadChatHistoryFromFirestore(currentUserId);
-            } else {
-                currentUserId = null;
-                console.warn("المستخدم غير مسجل الدخول - لن يتم حفظ المحادثات سحابياً.");
-            }
-        }
-    });
-
-   // 9. دالة الاتصال عبر soal.help بصيغة OpenAI المتوافقة مع المتصفح
-    const fetchGeminiWithRetry = async (userMessage, attempts = 0) => {
-        if (attempts >= API_KEYS.length) {
-            throw new Error("تم استنفاد جميع مفاتيح API المتاحة حالياً.");
-        }
-
-        const response = await fetch(API_URL, {
-            method: 'POST',
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${getCurrentAPIKey()}`
-            },
-            body: JSON.stringify({
-                model: "gemini-2.5-flash",
-                messages: [
-                    { role: "system", content: SYSTEM_PROMPT },
-                    { role: "user", content: userMessage }
-                ]
-            })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            console.error(`فشل المفتاح رقم ${keyState.currentIndex + 1}:`, data.error?.message || response.status);
-            rotateKey(true);
-            return fetchGeminiWithRetry(userMessage, attempts + 1);
-        }
-
-        const rawText = data?.choices?.[0]?.message?.content;
-
-        if (!rawText) {
-            throw new Error("لم يتم استلام رد نصي من النموذج.");
-        }
-
-        rotateKey(false);
-        return rawText.replace(/\*\*(.*?)\*\*/g, '$1');
-    };
-    
-    // 10. معالجة رد الذكاء الاصطناعي
-    const generateAPIResponse = async (div, userMessage) => {
-        const textElement = div.querySelector('.text');
-        
-        try {
-            const apiResponse = await fetchGeminiWithRetry(userMessage);
-            
-            // حفظ رد البوت في Firestore
-            await saveMessageToFirestore(apiResponse, false);
-
-            // عرض الرد وتنسيقه
-            textElement.innerHTML = highlightResponseTitles(apiResponse);
-            
-            const timeDiv = document.createElement('div');
-            timeDiv.className = 'message_time';
-            timeDiv.textContent = new Date().toLocaleString('ar-EG', { 
-                hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' 
-            });
-            div.querySelector('.message_content').appendChild(timeDiv);
-
-        } catch (error) {
-            console.error(error);
-            textElement.textContent = "عذراً، حدث خطأ أثناء الاتصال بالخادم. يرجى المحاولة مرة أخرى.";
-        } finally {
-            div.classList.remove('loading');
-            window.scrollTo(0, document.body.scrollHeight);
-        }
-    };
-
-    const showLoading = (userMessage) => {
-        const div = document.createElement('div');
-        div.classList.add('message', 'incoming', 'loading');
-        div.innerHTML = `
-            <div class="message_content">
-                <img src="Images/robot1.png" alt="AI">
-                <p class="text"></p>
-                <div class="loading_indicator">
-                    <div class="loading_bar"></div>
-                    <div class="loading_bar"></div>
-                    <div class="loading_bar"></div>
-                </div>
-            </div>
-            <span class="material-symbols-outlined copy-btn" title="نسخ">content_copy</span>
-        `;
-
-        const copyBtn = div.querySelector('.copy-btn');
-        copyBtn.addEventListener('click', () => {
-            const messageText = div.querySelector('.text').innerText;
-            navigator.clipboard.writeText(messageText);
-            copyBtn.innerText = "done";
-            setTimeout(() => copyBtn.innerText = "content_copy", 1500);
-        });
-
-        chat_list.appendChild(div);
-        window.scrollTo(0, document.body.scrollHeight);
-
-        generateAPIResponse(div, userMessage);
-    };
-
-    // 11. إرسال رسالة المستخدم
-    const handleOutGoingChat = async () => {
-        const input = document.querySelector('.typing_input');
-        const userMessage = input.value.trim();
-        if (!userMessage) return;
-
-        // عرض رسالة المستخدم فوراً
-        appendMessageToUI(userMessage, true);
-        typing_form.reset();
-
-        // حفظ سؤال المستخدم في Firestore
-        await saveMessageToFirestore(userMessage, true);
-
-        // إظهار مؤشر التحميل وطلب الرد من Gemini
-        setTimeout(() => showLoading(userMessage), 300);
-    };
-
-    typing_form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        handleOutGoingChat();
-    });
-
-    window.addEventListener('DOMContentLoaded', () => {
-        setTimeout(playArrivalSound, 300);
-    });
-</script>
-</body>
-</html>
+        window
