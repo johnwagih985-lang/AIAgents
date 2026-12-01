@@ -86,7 +86,7 @@
     // 2. ضع مفتاح soal.help مقسوماً إلى جزأين بالإنجليزية هنا
     // =========================================================
     const KEY_PARTS = [
-        ["sk-300ec37fcdce91c19e", "558656ab182f0c04137c1483d3d0a4"]
+        ["sk-300ec37fcdce91c19e558656", "ab182f0c04137c1483d3d0a4"]
     ];
 
     const sanitizeKey = (key) => String(key).replace(/[^\x21-\x7E]/g, '');
@@ -200,4 +200,170 @@
         });
 
         chat_list.appendChild(div);
-        window
+        window.scrollTo(0, document.body.scrollHeight);
+    };
+
+    const saveMessageToFirestore = async (text, isOutgoing) => {
+        if (!currentUserId) return;
+        try {
+            const messagesRef = collection(db, "users", currentUserId, "problemAgentChats");
+            await addDoc(messagesRef, {
+                text: text,
+                isOutgoing: isOutgoing,
+                createdAt: serverTimestamp(),
+                clientTimestamp: Date.now()
+            });
+        } catch (error) {
+            console.error("خطأ في حفظ الرسالة بقاعدة البيانات:", error);
+        }
+    };
+
+    const loadChatHistoryFromFirestore = async (uid) => {
+        chat_list.innerHTML = "";
+        try {
+            const messagesRef = collection(db, "users", uid, "problemAgentChats");
+            const q = query(messagesRef, orderBy("clientTimestamp", "asc"));
+            const querySnapshot = await getDocs(q);
+            
+            querySnapshot.forEach((doc) => {
+                const data = doc.data();
+                appendMessageToUI(data.text, data.isOutgoing, data.clientTimestamp);
+            });
+        } catch (error) {
+            console.error("خطأ في استرجاع المحادثات:", error);
+        }
+    };
+
+    onAuthStateChanged(auth, (user) => {
+        if (user) {
+            currentUserId = user.uid;
+            loadChatHistoryFromFirestore(user.uid);
+        } else {
+            const localUser = JSON.parse(localStorage.getItem('pythonPlatformCurrentUser')) || 
+                              JSON.parse(sessionStorage.getItem('pythonPlatformCurrentUser'));
+            if (localUser && (localUser.uid || localUser.username)) {
+                currentUserId = localUser.uid || localUser.username;
+                loadChatHistoryFromFirestore(currentUserId);
+            } else {
+                currentUserId = null;
+            }
+        }
+    });
+
+    const fetchGeminiWithRetry = async (userMessage, attempts = 0) => {
+        if (attempts >= API_KEYS.length) {
+            throw new Error("تم استنفاد جميع مفاتيح API المتاحة حالياً.");
+        }
+
+        const cleanKey = sanitizeKey(getCurrentAPIKey());
+
+        const response = await fetch(API_URL, {
+            method: 'POST',
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${cleanKey}`
+            },
+            body: JSON.stringify({
+                model: "gemini-2.5-flash",
+                messages: [
+                    { role: "system", content: SYSTEM_PROMPT },
+                    { role: "user", content: userMessage }
+                ]
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            console.error(`فشل المفتاح رقم ${keyState.currentIndex + 1}:`, data.error?.message || response.status);
+            rotateKey(true);
+            return fetchGeminiWithRetry(userMessage, attempts + 1);
+        }
+
+        const rawText = data?.choices?.[0]?.message?.content;
+
+        if (!rawText) {
+            throw new Error("لم يتم استلام رد نصي من النموذج.");
+        }
+
+        rotateKey(false);
+        return rawText.replace(/\*\*(.*?)\*\*/g, '$1');
+    };
+
+    const generateAPIResponse = async (div, userMessage) => {
+        const textElement = div.querySelector('.text');
+        
+        try {
+            const apiResponse = await fetchGeminiWithRetry(userMessage);
+            await saveMessageToFirestore(apiResponse, false);
+            textElement.innerHTML = highlightResponseTitles(apiResponse);
+            
+            const timeDiv = document.createElement('div');
+            timeDiv.className = 'message_time';
+            timeDiv.textContent = new Date().toLocaleString('ar-EG', { 
+                hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' 
+            });
+            div.querySelector('.message_content').appendChild(timeDiv);
+
+        } catch (error) {
+            console.error(error);
+            textElement.textContent = "عذراً، حدث خطأ أثناء الاتصال بالخادم. يرجى المحاولة مرة أخرى.";
+        } finally {
+            div.classList.remove('loading');
+            window.scrollTo(0, document.body.scrollHeight);
+        }
+    };
+
+    const showLoading = (userMessage) => {
+        const div = document.createElement('div');
+        div.classList.add('message', 'incoming', 'loading');
+        div.innerHTML = `
+            <div class="message_content">
+                <img src="Images/robot1.png" alt="AI">
+                <p class="text"></p>
+                <div class="loading_indicator">
+                    <div class="loading_bar"></div>
+                    <div class="loading_bar"></div>
+                    <div class="loading_bar"></div>
+                </div>
+            </div>
+            <span class="material-symbols-outlined copy-btn" title="نسخ">content_copy</span>
+        `;
+
+        const copyBtn = div.querySelector('.copy-btn');
+        copyBtn.addEventListener('click', () => {
+            const messageText = div.querySelector('.text').innerText;
+            navigator.clipboard.writeText(messageText);
+            copyBtn.innerText = "done";
+            setTimeout(() => copyBtn.innerText = "content_copy", 1500);
+        });
+
+        chat_list.appendChild(div);
+        window.scrollTo(0, document.body.scrollHeight);
+
+        generateAPIResponse(div, userMessage);
+    };
+
+    const handleOutGoingChat = async () => {
+        const input = document.querySelector('.typing_input');
+        const userMessage = input.value.trim();
+        if (!userMessage) return;
+
+        appendMessageToUI(userMessage, true);
+        typing_form.reset();
+
+        await saveMessageToFirestore(userMessage, true);
+        setTimeout(() => showLoading(userMessage), 300);
+    };
+
+    typing_form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleOutGoingChat();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+        setTimeout(playArrivalSound, 300);
+    });
+</script>
+</body>
+</html>
