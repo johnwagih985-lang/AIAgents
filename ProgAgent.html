@@ -4,12 +4,65 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ai Agent | Python</title>
+    <!-- مكتبة تلوين الأكواد Highlight.js -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js"></script>
+    
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="shortcut icon" href="Images/robot1.png">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=content_copy" />
 
     <style>
+        /* تنسيق صندوق الكود الملون */
+.code-container {
+    position: relative;
+    direction: ltr;
+    text-align: left;
+    margin: 12px 0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #282c34;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.code-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #21252b;
+    padding: 6px 14px;
+    font-size: 12px;
+    color: #abb2bf;
+    font-family: monospace;
+}
+
+.copy-code-btn {
+    background: transparent;
+    border: 1px solid #4b5263;
+    color: #abb2bf;
+    padding: 2px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    transition: 0.2s;
+}
+
+.copy-code-btn:hover {
+    background: #3e4451;
+    color: #fff;
+}
+
+.code-container pre {
+    margin: 0;
+    padding: 14px;
+    overflow-x: auto;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 14px;
+    line-height: 1.5;
+}
+        
         .response-title {
             color: var(--accent, #00d9ff);
             font-weight: bold;
@@ -291,7 +344,7 @@
         try {
             const apiResponse = await fetchGeminiWithRetry(userMessage);
             await saveMessageToFirestore(apiResponse, false);
-            textElement.innerHTML = highlightResponseTitles(apiResponse);
+            textElement.innerHTML = formatResponseWithCode(apiResponse);
             
             const timeDiv = document.createElement('div');
             timeDiv.className = 'message_time';
@@ -313,17 +366,13 @@
         const div = document.createElement('div');
         div.classList.add('message', 'incoming', 'loading');
         div.innerHTML = `
-            <div class="message_content">
-                <img src="Images/robot1.png" alt="AI">
-                <p class="text"></p>
-                <div class="loading_indicator">
-                    <div class="loading_bar"></div>
-                    <div class="loading_bar"></div>
-                    <div class="loading_bar"></div>
-                </div>
-            </div>
-            <span class="material-symbols-outlined copy-btn" title="نسخ">content_copy</span>
-        `;
+    <div class="message_content">
+        <img src="Images/robot1.png" alt="AI">
+        <div class="text">${formatResponseWithCode(text)}</div>
+        <div class="message_time">${timeStr}</div>
+    </div>
+    <span class="material-symbols-outlined copy-btn" title="نسخ">content_copy</span>
+`;
 
         const copyBtn = div.querySelector('.copy-btn');
         copyBtn.addEventListener('click', () => {
@@ -359,6 +408,60 @@
     window.addEventListener('DOMContentLoaded', () => {
         setTimeout(playArrivalSound, 300);
     });
+
+    // دالة لتحويل كتل ```python ... ``` إلى كود ملون بدون علامات ```
+const formatResponseWithCode = (text) => {
+    // حماية رموز HTML في النص العادي
+    const escapeHTML = (str) => str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+
+    // البحث عن أي بلوك يبدأ بـ ``` وينتهي بـ ```
+    const codeBlockRegex = /```(?:python|py)?\s*\n?([\s\S]*?)```/gi;
+
+    let lastIndex = 0;
+    let formattedHTML = "";
+    let match;
+
+    while ((match = codeBlockRegex.exec(text)) !== null) {
+        // إضافة النص العادي الذي يسبق الكود
+        const beforeText = text.slice(lastIndex, match.index);
+        formattedHTML += escapeHTML(beforeText);
+
+        // استخراج الكود الصافي بدون ``` وتلوينه
+        const rawCode = match[1].trim();
+        const highlightedCode = window.hljs
+            ? hljs.highlight(rawCode, { language: 'python' }).value
+            : escapeHTML(rawCode);
+
+        formattedHTML += `
+            <div class="code-container">
+                <div class="code-header">
+                    <span>Python</span>
+                    <button type="button" class="copy-code-btn" onclick="copyCodeBlock(this)">نسخ الكود</button>
+                </div>
+                <pre><code class="hljs language-python">${highlightedCode}</code></pre>
+            </div>
+        `;
+
+        lastIndex = codeBlockRegex.lastIndex;
+    }
+
+    // إضافة باقي النص بعد الكود
+    formattedHTML += escapeHTML(text.slice(lastIndex));
+    return formattedHTML;
+};
+
+// دالة نسخ الكود فقط عند الضغط على زر "نسخ الكود"
+window.copyCodeBlock = (btn) => {
+    const codeText = btn.closest('.code-container').querySelector('code').innerText;
+    navigator.clipboard.writeText(codeText);
+    btn.textContent = "تم النسخ ✓";
+    setTimeout(() => { btn.textContent = "نسخ الكود"; }, 1500);
+};
+
+    
 </script>
 </body>
 </html>
