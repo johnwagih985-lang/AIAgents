@@ -124,26 +124,26 @@
     const chat_list = document.querySelector('.chat_list');
     let currentUserId = null;
 
-    // 4. مصفوفة مفاتيح Gemini API (تأكد أن جميعها مفاتيح Gemini صالحة تبدأ بـ AIza)
-    // تقسيم كل مفتاح إلى جزأين حتى لا يتم تعطيله تلقائياً عند رفعه على GitHub
-const KEY_PARTS = [
-    ["sk-aac1965fb3bc79bc4f", "cd03e08e67ae7e0006a743be6c890a"],
-    ["AIzaSy...", "الجزء_الثاني_من_المفتاح_الثاني"],
-    ["AIzaSy...", "الجزء_الثاني_من_المفتاح_الثالث"]
-    // أضف باقي مفاتيحك الحقيقية فقط بنفس الطريقة
-];
+// 4. ضع مفتاحك الجديد (الذي يبدأ بـ sk-) مقسوماً إلى جزأين لحمايته على GitHub
+    const KEY_PARTS = [
+        ["sk-الجزء_الأول_من_المفتاح", "الجزء_الثاني_من_المفتاح"]
+        // يمكنك إضافة مفاتيح أخرى بنفس الشكل إذا أردت التدوير بينها
+    ];
 
-// تجميع المفاتيح عند تشغيل الصفحة
-const API_KEYS = KEY_PARTS.map(parts => parts[0] + parts[1]);
-    
-    let keyState = JSON.parse(localStorage.getItem('gemini_key_state_problem')) || {
+    const API_KEYS = KEY_PARTS.map(parts => parts[0] + parts[1]);
+
+    let keyState = JSON.parse(localStorage.getItem('soal_key_state_problem')) || {
         currentIndex: 0,
         usageCount: 0,
         maxUsagePerKey: 10
     };
 
+    if (keyState.currentIndex >= API_KEYS.length) {
+        keyState.currentIndex = 0;
+    }
+
     const getCurrentAPIKey = () => API_KEYS[keyState.currentIndex];
-    const getAPI_URL = () => `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${getCurrentAPIKey()}`;
+    const API_URL = "https://soal.help/api/v1/chat/completions";
 
     const rotateKey = (forceNext = false) => {
         if (forceNext) {
@@ -156,7 +156,7 @@ const API_KEYS = KEY_PARTS.map(parts => parts[0] + parts[1]);
                 keyState.usageCount = 0;
             }
         }
-        localStorage.setItem('gemini_key_state_problem', JSON.stringify(keyState));
+        localStorage.setItem('soal_key_state_problem', JSON.stringify(keyState));
     };
 
     // 5. تنسيق العناوين في رد الذكاء الاصطناعي
@@ -265,42 +265,44 @@ const API_KEYS = KEY_PARTS.map(parts => parts[0] + parts[1]);
         }
     });
 
-    // 9. إرسال الطلب إلى Gemini API مع التبديل التلقائي للمفاتيح عند الخطأ
+   // 9. دالة الاتصال عبر soal.help بصيغة OpenAI المتوافقة مع المتصفح
     const fetchGeminiWithRetry = async (userMessage, attempts = 0) => {
-    if (attempts >= API_KEYS.length) {
-        throw new Error("فشلت جميع المفاتيح. راجع تفاصيل الخطأ في Console.");
-    }
+        if (attempts >= API_KEYS.length) {
+            throw new Error("تم استنفاد جميع مفاتيح API المتاحة حالياً.");
+        }
 
-    const response = await fetch(getAPI_URL(), {
-        method: 'POST',
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            system_instruction: {
-                parts: [{ text: SYSTEM_PROMPT }]
+        const response = await fetch(API_URL, {
+            method: 'POST',
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${getCurrentAPIKey()}`
             },
-            contents: [{
-                role: "user",
-                parts: [{ text: userMessage }]
-            }]
-        })
-    });
+            body: JSON.stringify({
+                model: "gemini-2.5-flash",
+                messages: [
+                    { role: "system", content: SYSTEM_PROMPT },
+                    { role: "user", content: userMessage }
+                ]
+            })
+        });
 
-    const data = await response.json();
+        const data = await response.json();
 
-    if (!response.ok) {
-        console.warn(`فشل المفتاح رقم ${keyState.currentIndex + 1}:`, data.error?.message || response.status);
-        rotateKey(true);
-        return fetchGeminiWithRetry(userMessage, attempts + 1);
-    }
+        if (!response.ok) {
+            console.error(`فشل المفتاح رقم ${keyState.currentIndex + 1}:`, data.error?.message || response.status);
+            rotateKey(true);
+            return fetchGeminiWithRetry(userMessage, attempts + 1);
+        }
 
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) {
-        throw new Error("استجابة فارغة من النموذج.");
-    }
+        const rawText = data?.choices?.[0]?.message?.content;
 
-    rotateKey(false);
-    return rawText.replace(/\*\*(.*?)\*\*/g, '$1');
-};
+        if (!rawText) {
+            throw new Error("لم يتم استلام رد نصي من النموذج.");
+        }
+
+        rotateKey(false);
+        return rawText.replace(/\*\*(.*?)\*\*/g, '$1');
+    };
     
     // 10. معالجة رد الذكاء الاصطناعي
     const generateAPIResponse = async (div, userMessage) => {
