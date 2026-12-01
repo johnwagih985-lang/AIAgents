@@ -411,27 +411,6 @@
 
         generateAPIResponse(div, userMessage);
     };
-
-    const handleOutGoingChat = () => {
-        const input = document.querySelector('.typing_input');
-        const userMessage = input.value.trim();
-        if (!userMessage) return;
-
-        appendMessageToUI(userMessage, true);
-        typing_form.reset();
-
-        saveMessageToFirestore(userMessage, true);
-        showLoading(userMessage);
-    };
-
-    typing_form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        handleOutGoingChat();
-    });
-
-    window.addEventListener('DOMContentLoaded', () => {
-        setTimeout(playArrivalSound, 300);
-    });
 </script>
 </body>
 </html>
