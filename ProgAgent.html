@@ -16,52 +16,52 @@
 
     <style>
         /* تنسيق صندوق الكود الملون */
-.code-container {
-    position: relative;
-    direction: ltr;
-    text-align: left;
-    margin: 12px 0;
-    border-radius: 8px;
-    overflow: hidden;
-    background: #282c34;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-}
+        .code-container {
+            position: relative;
+            direction: ltr;
+            text-align: left;
+            margin: 12px 0;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #282c34;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
 
-.code-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: #21252b;
-    padding: 6px 14px;
-    font-size: 12px;
-    color: #abb2bf;
-    font-family: monospace;
-}
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #21252b;
+            padding: 6px 14px;
+            font-size: 12px;
+            color: #abb2bf;
+            font-family: monospace;
+        }
 
-.copy-code-btn {
-    background: transparent;
-    border: 1px solid #4b5263;
-    color: #abb2bf;
-    padding: 2px 8px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 11px;
-    transition: 0.2s;
-}
+        .copy-code-btn {
+            background: transparent;
+            border: 1px solid #4b5263;
+            color: #abb2bf;
+            padding: 2px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            transition: 0.2s;
+        }
 
-.copy-code-btn:hover {
-    background: #3e4451;
-    color: #fff;
-}
+        .copy-code-btn:hover {
+            background: #3e4451;
+            color: #fff;
+        }
 
-.code-container pre {
-    margin: 0;
-    padding: 14px;
-    overflow-x: auto;
-    font-family: 'Consolas', 'Courier New', monospace;
-    font-size: 14px;
-    line-height: 1.5;
-}
+        .code-container pre {
+            margin: 0;
+            padding: 14px;
+            overflow-x: auto;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+        }
         
         .response-title {
             color: var(--accent, #00d9ff);
@@ -119,9 +119,6 @@
         serverTimestamp 
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // =========================================================
-    // 1. ضع بيانات مشروعك في Firebase هنا
-    // =========================================================
     const firebaseConfig = {
         apiKey: "AIzaSyAPNykm9QYcsvBABw1jeXcvL4btAA0oXBc",
         authDomain: "phdai-480fa.firebaseapp.com",
@@ -135,9 +132,6 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    // =========================================================
-    // 2. ضع مفتاح soal.help مقسوماً إلى جزأين بالإنجليزية هنا
-    // =========================================================
     const KEY_PARTS = [
         ["sk-300ec37fcdce91c19e558656", "ab182f0c04137c1483d3d0a4"]
     ];
@@ -177,7 +171,7 @@
     const chat_list = document.querySelector('.chat_list');
     let currentUserId = null;
 
-    let keyState = JSON.parse(localStorage.getItem('soal_key_state_problem')) || {
+    let keyState = JSON.parse(localStorage.getItem('soal_key_state_prog')) || {
         currentIndex: 0,
         usageCount: 0,
         maxUsagePerKey: 10
@@ -201,13 +195,53 @@
                 keyState.usageCount = 0;
             }
         }
-        localStorage.setItem('soal_key_state_problem', JSON.stringify(keyState));
+        localStorage.setItem('soal_key_state_prog', JSON.stringify(keyState));
     };
 
-    const highlightResponseTitles = (text) => {
-        const titles = ["تعريف المشكلة", "تحليلها", "البحث عن بدائل", "اختيار أفضل بديل"];
-        const regex = new RegExp(`(${titles.join('|')}):?`, 'g');
-        return text.replace(regex, (match) => `<span class="response-title">${match}</span>`);
+    // دالة تحويل كتل ```python ... ``` إلى كود ملون بدون علامات ```
+    const formatResponseWithCode = (text) => {
+        const escapeHTML = (str) => str
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+
+        const codeBlockRegex = /```(?:python|py)?\s*\n?([\s\S]*?)```/gi;
+
+        let lastIndex = 0;
+        let formattedHTML = "";
+        let match;
+
+        while ((match = codeBlockRegex.exec(text)) !== null) {
+            const beforeText = text.slice(lastIndex, match.index);
+            formattedHTML += escapeHTML(beforeText);
+
+            const rawCode = match[1].trim();
+            const highlightedCode = window.hljs
+                ? hljs.highlight(rawCode, { language: 'python' }).value
+                : escapeHTML(rawCode);
+
+            formattedHTML += `
+                <div class="code-container">
+                    <div class="code-header">
+                        <span>Python</span>
+                        <button type="button" class="copy-code-btn" onclick="copyCodeBlock(this)">نسخ الكود</button>
+                    </div>
+                    <pre><code class="hljs language-python">${highlightedCode}</code></pre>
+                </div>
+            `;
+
+            lastIndex = codeBlockRegex.lastIndex;
+        }
+
+        formattedHTML += escapeHTML(text.slice(lastIndex));
+        return formattedHTML;
+    };
+
+    window.copyCodeBlock = (btn) => {
+        const codeText = btn.closest('.code-container').querySelector('code').innerText;
+        navigator.clipboard.writeText(codeText);
+        btn.textContent = "تم النسخ ✓";
+        setTimeout(() => { btn.textContent = "نسخ الكود"; }, 1500);
     };
 
     const appendMessageToUI = (text, isOutgoing, timestamp = Date.now()) => {
@@ -232,7 +266,7 @@
             div.innerHTML = `
                 <div class="message_content">
                     <img src="Images/robot1.png" alt="AI">
-                    <p class="text">${highlightResponseTitles(text)}</p>
+                    <div class="text">${formatResponseWithCode(text)}</div>
                     <div class="message_time">${timeStr}</div>
                 </div>
                 <span class="material-symbols-outlined copy-btn" title="نسخ">content_copy</span>
@@ -254,7 +288,7 @@
     const saveMessageToFirestore = async (text, isOutgoing) => {
         if (!currentUserId) return;
         try {
-            const messagesRef = collection(db, "users", currentUserId, "problemAgentChats");
+            const messagesRef = collection(db, "users", currentUserId, "progAgentChats");
             await addDoc(messagesRef, {
                 text: text,
                 isOutgoing: isOutgoing,
@@ -269,7 +303,7 @@
     const loadChatHistoryFromFirestore = async (uid) => {
         chat_list.innerHTML = "";
         try {
-            const messagesRef = collection(db, "users", uid, "problemAgentChats");
+            const messagesRef = collection(db, "users", uid, "progAgentChats");
             const q = query(messagesRef, orderBy("clientTimestamp", "asc"));
             const querySnapshot = await getDocs(q);
             
@@ -309,21 +343,7 @@
             method: 'POST',
             headers: {
                 "Content-Type": "application/json",
-                "Authorization": `Bearer ${cleanKey}`
-            },
-            body: JSON.stringify({
-                model: "gemini-2.5-flash",
-                messages: [
-                    { role: "system", content: SYSTEM_PROMPT },
-                    { role: "user", content: userMessage }
-                ]
-            })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            console.error(`فشل المفتاح رقم ${keyState.currentIndex + 1}:`, data.error?.message || response.status);
+                "Authorization": `Bearer ${cleanKey}` }, body: JSON.stringify({ model: "gemini-2.5-flash", messages: [ { role: "system", content: SYSTEM_PROMPT }, { role: "user", content: userMessage } ] }) });  const data = await response.json();  if (!response.ok) { console.error(`فشل المفتاح رقم ${keyState.currentIndex + 1}:`, data.error?.message || response.status);
             rotateKey(true);
             return fetchGeminiWithRetry(userMessage, attempts + 1);
         }
@@ -335,7 +355,7 @@
         }
 
         rotateKey(false);
-        return rawText.replace(/\*\*(.*?)\*\*/g, '$1');
+        return rawText;
     };
 
     const generateAPIResponse = async (div, userMessage) => {
@@ -343,7 +363,7 @@
         
         try {
             const apiResponse = await fetchGeminiWithRetry(userMessage);
-            await saveMessageToFirestore(apiResponse, false);
+            saveMessageToFirestore(apiResponse, false);
             textElement.innerHTML = formatResponseWithCode(apiResponse);
             
             const timeDiv = document.createElement('div');
@@ -366,13 +386,17 @@
         const div = document.createElement('div');
         div.classList.add('message', 'incoming', 'loading');
         div.innerHTML = `
-    <div class="message_content">
-        <img src="Images/robot1.png" alt="AI">
-        <div class="text">${formatResponseWithCode(text)}</div>
-        <div class="message_time">${timeStr}</div>
-    </div>
-    <span class="material-symbols-outlined copy-btn" title="نسخ">content_copy</span>
-`;
+            <div class="message_content">
+                <img src="Images/robot1.png" alt="AI">
+                <div class="text"></div>
+                <div class="loading_indicator">
+                    <div class="loading_bar"></div>
+                    <div class="loading_bar"></div>
+                    <div class="loading_bar"></div>
+                </div>
+            </div>
+            <span class="material-symbols-outlined copy-btn" title="نسخ">content_copy</span>
+        `;
 
         const copyBtn = div.querySelector('.copy-btn');
         copyBtn.addEventListener('click', () => {
@@ -388,7 +412,7 @@
         generateAPIResponse(div, userMessage);
     };
 
-    const handleOutGoingChat = async () => {
+    const handleOutGoingChat = () => {
         const input = document.querySelector('.typing_input');
         const userMessage = input.value.trim();
         if (!userMessage) return;
@@ -396,8 +420,8 @@
         appendMessageToUI(userMessage, true);
         typing_form.reset();
 
-        await saveMessageToFirestore(userMessage, true);
-        setTimeout(() => showLoading(userMessage), 300);
+        saveMessageToFirestore(userMessage, true);
+        showLoading(userMessage);
     };
 
     typing_form.addEventListener('submit', (e) => {
@@ -408,60 +432,6 @@
     window.addEventListener('DOMContentLoaded', () => {
         setTimeout(playArrivalSound, 300);
     });
-
-    // دالة لتحويل كتل ```python ... ``` إلى كود ملون بدون علامات ```
-const formatResponseWithCode = (text) => {
-    // حماية رموز HTML في النص العادي
-    const escapeHTML = (str) => str
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-
-    // البحث عن أي بلوك يبدأ بـ ``` وينتهي بـ ```
-    const codeBlockRegex = /```(?:python|py)?\s*\n?([\s\S]*?)```/gi;
-
-    let lastIndex = 0;
-    let formattedHTML = "";
-    let match;
-
-    while ((match = codeBlockRegex.exec(text)) !== null) {
-        // إضافة النص العادي الذي يسبق الكود
-        const beforeText = text.slice(lastIndex, match.index);
-        formattedHTML += escapeHTML(beforeText);
-
-        // استخراج الكود الصافي بدون ``` وتلوينه
-        const rawCode = match[1].trim();
-        const highlightedCode = window.hljs
-            ? hljs.highlight(rawCode, { language: 'python' }).value
-            : escapeHTML(rawCode);
-
-        formattedHTML += `
-            <div class="code-container">
-                <div class="code-header">
-                    <span>Python</span>
-                    <button type="button" class="copy-code-btn" onclick="copyCodeBlock(this)">نسخ الكود</button>
-                </div>
-                <pre><code class="hljs language-python">${highlightedCode}</code></pre>
-            </div>
-        `;
-
-        lastIndex = codeBlockRegex.lastIndex;
-    }
-
-    // إضافة باقي النص بعد الكود
-    formattedHTML += escapeHTML(text.slice(lastIndex));
-    return formattedHTML;
-};
-
-// دالة نسخ الكود فقط عند الضغط على زر "نسخ الكود"
-window.copyCodeBlock = (btn) => {
-    const codeText = btn.closest('.code-container').querySelector('code').innerText;
-    navigator.clipboard.writeText(codeText);
-    btn.textContent = "تم النسخ ✓";
-    setTimeout(() => { btn.textContent = "نسخ الكود"; }, 1500);
-};
-
-    
 </script>
 </body>
 </html>
