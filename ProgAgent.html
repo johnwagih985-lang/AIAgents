@@ -37,9 +37,9 @@
 <section>
     <div class="container">
         <div class="Agentheader">
-            <h1>المبرمج الذكي</h1>
-            <h2>مرحباً بك في بيئة التطوير الذكية</h2>
-            <p>أنا شريكك في كتابة وتحسين أكواد بايثون. اطلب مني بناء دوال، حل منطق برمجي معين، أو تحويل أفكارك إلى أكواد نظيفة وفعالة.</p>
+            <h1>محلل المشكلات المنطقي</h1>
+            <h2>مرحباً بك في مختبر الحلول</h2>
+            <p>أساعدك في تفكيك المشكلات البرمجية المعقدة وفهم منطق الحل خطوة بخطوة دون إعطائك الكود مباشرة، لتنمية مهارات التفكير البرمجي لديك.</p>
         </div>
 
         <div class="chat_list"></div>
@@ -115,10 +115,15 @@
         } catch (e) {}
     };
 
-    const SYSTEM_PROMPT = `اكتب كود البرمجة بلغة البايثون.
+    const SYSTEM_PROMPT = `ارشدني خطوة بخطوة لحل المشكلة دون اعطائي الحل النهائي.
 لغة البرمجة المستخدمة Python.
-لا تعطي شرح لخطوات حل للمشكلة
-لا تشرح كود البرمجة`;
+لا تكتب كود برمجة نهائياً.
+قم باظهار النتيجة من خلال النقاط التالية:
+تعريف المشكلة:
+تحليلها:
+البحث عن بدائل مع شرح جميع البدائل من خلال تطبيق نفس الخطوات:
+اختيار أفضل بديل:
+`;
 
     const typing_form = document.querySelector('.typing_form');
     const chat_list = document.querySelector('.chat_list');
@@ -185,38 +190,6 @@
                 <span class="material-symbols-outlined copy-btn" title="نسخ">content_copy</span>
             `;
         }
-
-// دالة لتلوين كود البايثون وتحويله لتنسيق يشبه محرر الأكواد
-const highlightPython = (code) => {
-    if (!code) return "";
-
-    const escapeHtml = (text) => {
-        const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
-        return text.replace(/[&<>"']/g, (m) => map[m]);
-    };
-
-    // Regex مدمج للتعامل مع النصوص، التعليقات، الكلمات المحجوزة، الأرقام، والدوال بالترتيب الصحيح
-    const combinedRegex = new RegExp(
-        '(' +
-        // 1. النصوص (بما في ذلك النصوص متعددة الأسطر)
-        '"{3}[\\s\\S]*?"{3}|\'{3}[\\s\\S]*?\'{3}|"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'' +
-        '|' +
-        // 2. التعليقات
-        '#.*' +
-        '|' +
-        // 3. الكلمات المحجوزة
-        '\\b(def|class|if|else|elif|for|while|return|import|from|as|try|except|finally|with|global|nonlocal|lambda|None|True|False|and|or|not|in|is|break|continue|pass|raise|async|await|del|assert|yield)\\b' +
-        '|' +
-        // 4. الأرقام
-        '\\b\\d+\\b' +
-        '|' +
-        // 5. أسماء الدوال (كلمة تليها قوس)
-        '\\b(\\w+)(?=\\()' +
-        ')', 'g'
-    );
-
-
-        
 
         const copyBtn = div.querySelector('.copy-btn');
         copyBtn.addEventListener('click', () => {
