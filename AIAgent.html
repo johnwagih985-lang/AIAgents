@@ -87,7 +87,7 @@
         <div class="Agentheader">
             <h1>المساعد الذكي العام</h1>
             <h2>مرحباً بك في واحة المعرفة</h2>
-            <p>أنا هنا للإجابة على جميع استفساراتك حول لغة بايثون، شرح المفاهيم النظرية، أو تقديم أي استشارة تقنية تحتاجها في رحلتك التعليمية.</p>
+            <p>أنا هنا للإجابة على جميع استفساراتك في أي مجال، شرح المفاهيم النظرية والعملية، أو تقديم أي استشارة تحتاجها بحرية تامة.</p>
         </div>
 
         <div class="chat_list"></div>
@@ -143,9 +143,8 @@
     const API_KEYS = KEY_PARTS.map(parts => sanitizeKey(parts[0] + parts[1]));
     const API_URL = "[https://soal.help/api/v1/chat/completions](https://soal.help/api/v1/chat/completions)";
 
-    // موجه النظام الخاص بالمساعد الذكي العام
-    const SYSTEM_PROMPT = `أنت مساعد تعليمي ذكي متخصص في لغة البرمجة بايثون (Python) وعلوم الحاسب. 
-أجب على استفسارات الطلاب بأسلوب تربوي واضح ومبسط ومشجع، واشرح المفاهيم النظرية والعملية بدقة مع أمثلة واضحة عند الحاجة.`;
+    // موجه نظام مفتوح للرد على أي سؤال بدون قيود
+    const SYSTEM_PROMPT = `أنت مساعد ذكي شامل ومفيد. أجب على أي سؤال يطرحه المستخدم في أي مجال أو تخصص بوضوح ودقة وشمولية دون قيود، وقدم أمثلة وشروحات مفيدة متى ما تطلب السؤال ذلك.`;
 
     const playArrivalSound = () => {
         try {
@@ -174,7 +173,7 @@
     const chat_list = document.querySelector('.chat_list');
     let currentUserId = null;
 
-    // حالة مفاتيح مستقلة للمساعد العام
+    // حالة مفاتيح مستقلة تماماً للمساعد العام
     let keyState = JSON.parse(localStorage.getItem('soal_key_state_general')) || {
         currentIndex: 0,
         usageCount: 0,
@@ -201,7 +200,7 @@
         localStorage.setItem('soal_key_state_general', JSON.stringify(keyState));
     };
 
-    // تنسيق النص وتلوين أي كود بايثون يظهر في الرد بدون علامات ```
+    // تنسيق النص وتلوين أي كود يظهر في الرد بدون علامات ```
     const formatResponseContent = (text) => {
         const escapeHTML = (str) => str
             .replace(/&/g, "&amp;")
@@ -209,7 +208,7 @@
             .replace(/>/g, "&gt;")
             .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
 
-        const codeBlockRegex = /```(?:python|py)?\s*\n?([\s\S]*?)```/gi;
+        const codeBlockRegex = /```([a-zA-Z0-9_+-]*)\s*\n?([\s\S]*?)```/gi;
         let lastIndex = 0;
         let formattedHTML = "";
         let match;
@@ -217,18 +216,27 @@
         while ((match = codeBlockRegex.exec(text)) !== null) {
             formattedHTML += escapeHTML(text.slice(lastIndex, match.index));
 
-            const rawCode = match[1].trim();
-            const highlightedCode = window.hljs
-                ? hljs.highlight(rawCode, { language: 'python' }).value
-                : escapeHTML(rawCode);
+            const lang = (match[1] || 'Code').trim();
+            const rawCode = match[2].trim();
+            
+            let highlightedCode = escapeHTML(rawCode);
+            if (window.hljs) {
+                try {
+                    highlightedCode = lang && hljs.getLanguage(lang.toLowerCase())
+                        ? hljs.highlight(rawCode, { language: lang.toLowerCase() }).value
+                        : hljs.highlightAuto(rawCode).value;
+                } catch (e) {
+                    highlightedCode = escapeHTML(rawCode);
+                }
+            }
 
             formattedHTML += `
                 <div class="code-container">
                     <div class="code-header">
-                        <span>Python</span>
+                        <span>${lang || 'Code'}</span>
                         <button type="button" class="copy-code-btn" onclick="copyCodeBlock(this)">نسخ الكود</button>
                     </div>
-                    <pre><code class="hljs language-python">${highlightedCode}</code></pre>
+                    <pre><code class="hljs">${highlightedCode}</code></pre>
                 </div>
             `;
             lastIndex = codeBlockRegex.lastIndex;
@@ -286,7 +294,7 @@
         window.scrollTo(0, document.body.scrollHeight);
     };
 
-    // مسار مستقل في Firestore: generalAgentChats
+    // مسار مستقل خاص بهذا الوكيل فقط: generalAgentChats
     const saveMessageToFirestore = async (text, isOutgoing) => {
         if (!db || !currentUserId) return;
         try {
