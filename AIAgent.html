@@ -5,15 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ai Agent | المساعد الذكي العام</title>
     <!-- مكتبة تلوين الأكواد Highlight.js -->
-    <link rel="stylesheet" href="[https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css](https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css)">
-    <script src="[https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js](https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js)"></script>
-    <script src="[https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js](https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js)"></script>
+   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js"></script>
 
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="[https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css](https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css)">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="shortcut icon" href="Images/robot1.png">
-    <link rel="stylesheet" href="[https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=content_copy](https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=content_copy)" />
-
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=content_copy" />
     <style>
         .code-container {
             position: relative;
@@ -102,8 +101,8 @@
 </section>
 
 <script type="module">
-    import { initializeApp } from "[https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js)";
-    import { getAuth, onAuthStateChanged } from "[https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js)";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { 
         getFirestore, 
         collection, 
@@ -112,7 +111,7 @@
         orderBy, 
         getDocs, 
         serverTimestamp 
-    } from "[https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js)";
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // 1. إعدادات Firebase
     const firebaseConfig = {
@@ -141,7 +140,7 @@
 
     const sanitizeKey = (key) => String(key).replace(/[^\x21-\x7E]/g, '');
     const API_KEYS = KEY_PARTS.map(parts => sanitizeKey(parts[0] + parts[1]));
-    const API_URL = "[https://soal.help/api/v1/chat/completions](https://soal.help/api/v1/chat/completions)";
+    const API_URL = "https://soal.help/api/v1/chat/completions";
 
     // موجه نظام مفتوح للرد على أي سؤال بدون قيود
     const SYSTEM_PROMPT = `أنت مساعد ذكي شامل ومفيد. أجب على أي سؤال يطرحه المستخدم في أي مجال أو تخصص بوضوح ودقة وشمولية دون قيود، وقدم أمثلة وشروحات مفيدة متى ما تطلب السؤال ذلك.`;
