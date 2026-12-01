@@ -119,6 +119,9 @@
         serverTimestamp 
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+    // =========================================================
+    // 1. إعدادات Firebase
+    // =========================================================
     const firebaseConfig = {
         apiKey: "AIzaSyAPNykm9QYcsvBABw1jeXcvL4btAA0oXBc",
         authDomain: "phdai-480fa.firebaseapp.com",
@@ -128,39 +131,26 @@
         appId: "1:629988212333:web:41f63034a717aa4d920964"
     };
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
+    let auth = null;
+    let db = null;
+    try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+    } catch (e) {
+        console.error("خطأ في تهيئة Firebase:", e);
+    }
 
+    // =========================================================
+    // 2. مفاتيح API
+    // =========================================================
     const KEY_PARTS = [
         ["sk-300ec37fcdce91c19e558656", "ab182f0c04137c1483d3d0a4"]
     ];
 
     const sanitizeKey = (key) => String(key).replace(/[^\x21-\x7E]/g, '');
     const API_KEYS = KEY_PARTS.map(parts => sanitizeKey(parts[0] + parts[1]));
-
-    const playArrivalSound = () => {
-        try {
-            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            const masterGain = audioCtx.createGain();
-            masterGain.gain.setValueAtTime(0.05, audioCtx.currentTime);
-            masterGain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.8);
-            masterGain.connect(audioCtx.destination);
-
-            const playNote = (freq, start, duration) => {
-                const osc = audioCtx.createOscillator();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + start);
-                osc.connect(masterGain);
-                osc.start(audioCtx.currentTime + start);
-                osc.stop(audioCtx.currentTime + start + duration);
-            };
-
-            playNote(523.25, 0, 0.1); 
-            playNote(659.25, 0.1, 0.1);
-            playNote(783.99, 0.2, 0.5);
-        } catch (e) {}
-    };
+    const API_URL = "https://soal.help/api/v1/chat/completions";
 
     const SYSTEM_PROMPT = `اكتب كود البرمجة بلغة البايثون.
 لغة البرمجة المستخدمة Python.
@@ -176,13 +166,9 @@
         usageCount: 0,
         maxUsagePerKey: 10
     };
-
-    if (keyState.currentIndex >= API_KEYS.length) {
-        keyState.currentIndex = 0;
-    }
+    if (keyState.currentIndex >= API_KEYS.length) keyState.currentIndex = 0;
 
     const getCurrentAPIKey = () => API_KEYS[keyState.currentIndex];
-    const API_URL = "https://soal.help/api/v1/chat/completions";
 
     const rotateKey = (forceNext = false) => {
         if (forceNext) {
@@ -198,7 +184,9 @@
         localStorage.setItem('soal_key_state_prog', JSON.stringify(keyState));
     };
 
-    // دالة تحويل كتل ```python ... ``` إلى كود ملون بدون علامات ```
+    // =========================================================
+    // 3. تلوين الكود وإزالة ```
+    // =========================================================
     const formatResponseWithCode = (text) => {
         const escapeHTML = (str) => str
             .replace(/&/g, "&amp;")
@@ -206,15 +194,12 @@
             .replace(/>/g, "&gt;");
 
         const codeBlockRegex = /```(?:python|py)?\s*\n?([\s\S]*?)```/gi;
-
         let lastIndex = 0;
         let formattedHTML = "";
         let match;
 
         while ((match = codeBlockRegex.exec(text)) !== null) {
-            const beforeText = text.slice(lastIndex, match.index);
-            formattedHTML += escapeHTML(beforeText);
-
+            formattedHTML += escapeHTML(text.slice(lastIndex, match.index));
             const rawCode = match[1].trim();
             const highlightedCode = window.hljs
                 ? hljs.highlight(rawCode, { language: 'python' }).value
@@ -229,7 +214,6 @@
                     <pre><code class="hljs language-python">${highlightedCode}</code></pre>
                 </div>
             `;
-
             lastIndex = codeBlockRegex.lastIndex;
         }
 
@@ -244,6 +228,9 @@
         setTimeout(() => { btn.textContent = "نسخ الكود"; }, 1500);
     };
 
+    // =========================================================
+    // 4. عرض الرسائل وحفظها
+    // =========================================================
     const appendMessageToUI = (text, isOutgoing, timestamp = Date.now()) => {
         const date = new Date(timestamp);
         const timeStr = date.toLocaleString('ar-EG', { 
@@ -286,7 +273,7 @@
     };
 
     const saveMessageToFirestore = async (text, isOutgoing) => {
-        if (!currentUserId) return;
+        if (!db || !currentUserId) return;
         try {
             const messagesRef = collection(db, "users", currentUserId, "progAgentChats");
             await addDoc(messagesRef, {
@@ -296,11 +283,12 @@
                 clientTimestamp: Date.now()
             });
         } catch (error) {
-            console.error("خطأ في حفظ الرسالة بقاعدة البيانات:", error);
+            console.warn("تعذر الحفظ في Firestore:", error.message);
         }
     };
 
     const loadChatHistoryFromFirestore = async (uid) => {
+        if (!db) return;
         chat_list.innerHTML = "";
         try {
             const messagesRef = collection(db, "users", uid, "progAgentChats");
@@ -312,44 +300,46 @@
                 appendMessageToUI(data.text, data.isOutgoing, data.clientTimestamp);
             });
         } catch (error) {
-            console.error("خطأ في استرجاع المحادثات:", error);
+            console.warn("تعذر تحميل السجل من Firestore:", error.message);
         }
     };
 
-    onAuthStateChanged(auth, (user) => {
-        if (user) {
-            currentUserId = user.uid;
-            loadChatHistoryFromFirestore(user.uid);
-        } else {
-            const localUser = JSON.parse(localStorage.getItem('pythonPlatformCurrentUser')) || 
-                              JSON.parse(sessionStorage.getItem('pythonPlatformCurrentUser'));
-            if (localUser && (localUser.uid || localUser.username)) {
-                currentUserId = localUser.uid || localUser.username;
-                loadChatHistoryFromFirestore(currentUserId);
-            } else {
-                currentUserId = null;
-            }
-        }
-    });
-
+    // =========================================================
+    // 5. الاتصال بالذكاء الاصطناعي
+    // =========================================================
     const fetchGeminiWithRetry = async (userMessage, attempts = 0) => {
         if (attempts >= API_KEYS.length) {
             throw new Error("تم استنفاد جميع مفاتيح API المتاحة حالياً.");
         }
 
         const cleanKey = sanitizeKey(getCurrentAPIKey());
+        console.log("جاري إرسال السؤال إلى API...");
 
         const response = await fetch(API_URL, {
             method: 'POST',
             headers: {
                 "Content-Type": "application/json",
-                "Authorization": `Bearer ${cleanKey}` }, body: JSON.stringify({ model: "gemini-2.5-flash", messages: [ { role: "system", content: SYSTEM_PROMPT }, { role: "user", content: userMessage } ] }) });  const data = await response.json();  if (!response.ok) { console.error(`فشل المفتاح رقم ${keyState.currentIndex + 1}:`, data.error?.message || response.status);
+                "Authorization": `Bearer ${cleanKey}`
+            },
+            body: JSON.stringify({
+                model: "gemini-2.5-flash",
+                messages: [
+                    { role: "system", content: SYSTEM_PROMPT },
+                    { role: "user", content: userMessage }
+                ]
+            })
+        });
+
+        const data = await response.json();
+        console.log("استجابة API:", response.status, data);
+
+        if (!response.ok) {
+            console.error(`فشل المفتاح رقم ${keyState.currentIndex + 1}:`, data.error?.message || response.status);
             rotateKey(true);
             return fetchGeminiWithRetry(userMessage, attempts + 1);
         }
 
         const rawText = data?.choices?.[0]?.message?.content;
-
         if (!rawText) {
             throw new Error("لم يتم استلام رد نصي من النموذج.");
         }
@@ -360,7 +350,6 @@
 
     const generateAPIResponse = async (div, userMessage) => {
         const textElement = div.querySelector('.text');
-        
         try {
             const apiResponse = await fetchGeminiWithRetry(userMessage);
             saveMessageToFirestore(apiResponse, false);
@@ -372,10 +361,9 @@
                 hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' 
             });
             div.querySelector('.message_content').appendChild(timeDiv);
-
         } catch (error) {
-            console.error(error);
-            textElement.textContent = "عذراً، حدث خطأ أثناء الاتصال بالخادم. يرجى المحاولة مرة أخرى.";
+            console.error("خطأ في جلب الرد:", error);
+            textElement.textContent = `حدث خطأ: ${error.message}`;
         } finally {
             div.classList.remove('loading');
             window.scrollTo(0, document.body.scrollHeight);
@@ -411,6 +399,40 @@
 
         generateAPIResponse(div, userMessage);
     };
+
+    // =========================================================
+    // 6. تفعيل الإرسال ومراقبة المستخدم
+    // =========================================================
+    if (typing_form) {
+        typing_form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = document.querySelector('.typing_input');
+            const userMessage = input.value.trim();
+            if (!userMessage) return;
+
+            appendMessageToUI(userMessage, true);
+            typing_form.reset();
+
+            saveMessageToFirestore(userMessage, true);
+            showLoading(userMessage);
+        });
+    }
+
+    if (auth) {
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUserId = user.uid;
+                loadChatHistoryFromFirestore(user.uid);
+            } else {
+                const localUser = JSON.parse(localStorage.getItem('pythonPlatformCurrentUser')) || 
+                                  JSON.parse(sessionStorage.getItem('pythonPlatformCurrentUser'));
+                if (localUser && (localUser.uid || localUser.username)) {
+                    currentUserId = localUser.uid || localUser.username;
+                    loadChatHistoryFromFirestore(currentUserId);
+                }
+            }
+        });
+    }
 </script>
 </body>
 </html>
