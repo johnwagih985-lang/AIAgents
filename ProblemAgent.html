@@ -130,9 +130,9 @@
     ];
         // يمكنك إضافة مفاتيح أخرى بنفس الشكل إذا أردت التدوير بينها
 
-    const sanitizeKey = (key) => key.replace(/[^\x21-\x7E]/g, '').trim();
+   const sanitizeKey = (key) => key.replace(/[^\x21-\x7E]/g, '').trim();
 
-    const API_KEYS = KEY_PARTS.map(parts => sanitizeKey(parts[0] + parts[1]));
+const API_KEYS = KEY_PARTS.map(parts => sanitizeKey(parts[0] + parts[1]));
 
     let keyState = JSON.parse(localStorage.getItem('soal_key_state_problem')) || {
         currentIndex: 0,
